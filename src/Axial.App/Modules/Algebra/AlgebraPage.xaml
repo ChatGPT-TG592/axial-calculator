@@ -1,0 +1,123 @@
+<Page x:Class="Axial.App.Modules.Algebra.AlgebraPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="Transparent">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="16" Padding="16">
+
+            <!-- Header -->
+            <Border CornerRadius="12" Padding="16">
+                <Border.Background>
+                    <AcrylicBrush TintColor="#171A20" TintOpacity="0.55" FallbackColor="#171A20" />
+                </Border.Background>
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Algebra-Werkstatt" FontSize="24" FontWeight="SemiBold"
+                               Foreground="{StaticResource AxialOnSurfaceBrush}" />
+                    <TextBlock Text="Exakte Polynom-Arithmetik, Nullstellen, Faktorisierung, Gleichungssysteme"
+                               FontSize="13" Opacity="0.7"
+                               Foreground="{StaticResource AxialOnSurfaceVariantBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- GLEICHUNGSSYSTEME 2x2 -->
+            <Border CornerRadius="12" Padding="16">
+                <Border.Background>
+                    <AcrylicBrush TintColor="#171A20" TintOpacity="0.55" FallbackColor="#171A20" />
+                </Border.Background>
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Gleichungssysteme (2×2)" FontSize="18" FontWeight="SemiBold"
+                               Foreground="{StaticResource AxialOnSurfaceBrush}" />
+
+                    <TextBlock Text="Form: a₁·x + b₁·y = c₁  |  a₂·x + b₂·y = c₂"
+                               FontSize="12" Opacity="0.6"
+                               Foreground="{StaticResource AxialOnSurfaceVariantBrush}" />
+
+                    <!-- Input Grid -->
+                    <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,8,0,0">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="1. Gl:" VerticalAlignment="Center"
+                                   Foreground="{StaticResource AxialOnSurfaceBrush}" Margin="0,0,8,0"/>
+                        <TextBox x:Name="Eq1A" Grid.Row="0" Grid.Column="1" PlaceholderText="a₁" Width="70" Margin="0,0,4,0"
+                                 Text="2" FontSize="14" HorizontalAlignment="Left"/>
+                        <TextBlock Grid.Row="0" Grid.Column="2" Text="·x +" VerticalAlignment="Center"
+                                   Foreground="{StaticResource AxialOnSurfaceBrush}" Margin="4,0"/>
+                        <TextBox x:Name="Eq1B" Grid.Row="0" Grid.Column="3" PlaceholderText="b₁" Width="70" Margin="0,0,4,0"
+                                 Text="3" FontSize="14" HorizontalAlignment="Left"/>
+                        <TextBlock Grid.Row="0" Grid.Column="4" Text="·y =" VerticalAlignment="Center"
+                                   Foreground="{StaticResource AxialOnSurfaceBrush}" Margin="4,0"/>
+                        <TextBox x:Name="Eq1C" Grid.Row="0" Grid.Column="5" PlaceholderText="c₁" Width="70" Margin="0,0,4,0"
+                                 Text="12" FontSize="14" HorizontalAlignment="Left"/>
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="2. Gl:" VerticalAlignment="Center"
+                                   Foreground="{StaticResource AxialOnSurfaceBrush}" Margin="0,8,8,0"/>
+                        <TextBox x:Name="Eq2A" Grid.Row="1" Grid.Column="1" PlaceholderText="a₂" Width="70" Margin="0,8,4,0"
+                                 Text="4" FontSize="14" HorizontalAlignment="Left"/>
+                        <TextBlock Grid.Row="1" Grid.Column="2" Text="·x +" VerticalAlignment="Center"
+                                   Foreground="{StaticResource AxialOnSurfaceBrush}" Margin="4,8,0,0"/>
+                        <TextBox x:Name="Eq2B" Grid.Row="1" Grid.Column="3" PlaceholderText="b₂" Width="70" Margin="0,8,4,0"
+                                 Text="-1" FontSize="14" HorizontalAlignment="Left"/>
+                        <TextBlock Grid.Row="1" Grid.Column="4" Text="·y =" VerticalAlignment="Center"
+                                   Foreground="{StaticResource AxialOnSurfaceBrush}" Margin="4,8,0,0"/>
+                        <TextBox x:Name="Eq2C" Grid.Row="1" Grid.Column="5" PlaceholderText="c₂" Width="70" Margin="0,8,4,0"
+                                 Text="5" FontSize="14" HorizontalAlignment="Left"/>
+
+                        <!-- Variables -->
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Variablen:" VerticalAlignment="Center"
+                                   Foreground="{StaticResource AxialOnSurfaceBrush}" Margin="0,12,8,0"/>
+                        <TextBox x:Name="VarX" Grid.Row="2" Grid.Column="1" PlaceholderText="x" Width="70" Margin="0,12,4,0"
+                                 Text="x" FontSize="14" HorizontalAlignment="Left"/>
+                        <TextBox x:Name="VarY" Grid.Row="2" Grid.Column="3" PlaceholderText="y" Width="70" Margin="0,12,4,0"
+                                 Text="y" FontSize="14" HorizontalAlignment="Left"/>
+                    </Grid>
+
+                    <!-- Method Buttons -->
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
+                        <Button x:Name="BtnSubstitution" Content="Einsetzungsverfahren" Style="{StaticResource AxialKeyButtonStyle}"
+                                MinWidth="180" Click="OnSolveSubstitution" Tag="substitution" />
+                        <Button x:Name="BtnEquating" Content="Gleichsetzungsverfahren" Style="{StaticResource AxialKeyButtonStyle}"
+                                MinWidth="180" Click="OnSolveEquating" Tag="equating" />
+                        <Button x:Name="BtnAddition" Content="Additionsverfahren" Style="{StaticResource AxialKeyAccentStyle}"
+                                MinWidth="180" Click="OnSolveAddition" Tag="addition" />
+                        <Button x:Name="BtnAuto" Content="Auto (Beste Methode)" Style="{StaticResource AxialKeyButtonStyle}"
+                                MinWidth="160" Click="OnSolveAuto" Tag="auto" />
+                    </StackPanel>
+
+                    <!-- Steps Display -->
+                    <Border x:Name="StepsBorder" CornerRadius="8" Padding="12" Margin="0,12,0,0" Visibility="Collapsed">
+                        <Border.Background>
+                            <AcrylicBrush TintColor="#0D1015" TintOpacity="0.6" FallbackColor="#0D1015" />
+                        </Border.Background>
+                        <StackPanel x:Name="StepsPanel" Spacing="8" />
+                    </Border>
+
+                    <!-- Result Summary -->
+                    <Border x:Name="ResultBorder" CornerRadius="8" Padding="12" Margin="0,8,0,0" Visibility="Collapsed">
+                        <Border.Background>
+                            <AcrylicBrush TintColor="#003D2A" TintOpacity="0.4" FallbackColor="#003D2A" />
+                        </Border.Background>
+                        <StackPanel x:Name="ResultPanel" Spacing="4" />
+                    </Border>
+
+                    <!-- Error -->
+                    <TextBlock x:Name="ErrorText" FontSize="12" Foreground="#FF6B6B" TextWrapping="Wrap"
+                               Visibility="Collapsed" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- POLYNOME (Platzhalter für spätere Erweiterung) -->
+            <Border CornerRadius="12" Padding="16">
+                <Border.Background>
+                    <AcrylicBrush TintColor="#171A20" TintOpacity="0.55" FallbackColor="#171A20" />
+                </Border.Background>
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Polynome &amp; Funktionen" FontSize="18" FontWeight="SemiBold"
+                               Foreground="{StaticResource AxialOnSurfaceBrush}" />
+                    <TextBlock Text="Nullstellen, Faktorisierung, Kurvendiskussion — kommt in nächster Iteration"
+                               FontSize="13" Opacity="0.6"
+                               Foreground="{StaticResource AxialOnSurfaceVariantBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</Page>

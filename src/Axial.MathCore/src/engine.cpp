@@ -5,9 +5,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <sstream>
 
 #include "axial/axial_config.hpp"
 #include "axial/tokenizer.hpp"
+#include "axial/linear_system.hpp"
 
 namespace axial {
 
@@ -28,12 +30,72 @@ std::string numberToJson(double v) {
     return std::string(buf);
 }
 
+bool parseRational(const std::string& s, Rational& out) {
+    size_t slash = s.find('/');
+    if (slash == std::string::npos) {
+        BigInt n;
+        if (!BigInt::fromString(s, n)) return false;
+        out = Rational(n, BigInt(1));
+        return true;
+    }
+    BigInt num, den;
+    if (!BigInt::fromString(s.substr(0, slash), num)) return false;
+    if (!BigInt::fromString(s.substr(slash + 1), den)) return false;
+    if (den.isZero()) return false;
+    out = Rational(num, den);
+    return true;
+}
+
+bool parseEquation(const std::string& s, Rational& a, Rational& b, Rational& c) {
+    size_t p1 = s.find(',');
+    size_t p2 = s.find(',', p1 + 1);
+    if (p1 == std::string::npos || p2 == std::string::npos) return false;
+    return parseRational(s.substr(0, p1), a) &&
+           parseRational(s.substr(p1 + 1, p2 - p1 - 1), b) &&
+           parseRational(s.substr(p2 + 1), c);
+}
+
+std::string stepsToJson(const std::vector<SolutionStep>& steps) {
+    std::ostringstream oss;
+    oss << "[";
+    for (size_t i = 0; i < steps.size(); ++i) {
+        if (i > 0) oss << ",";
+        oss << "{\"step\":" << steps[i].stepNumber
+            << ",\"desc\":\"" << steps[i].description << "\""
+            << ",\"math\":\"" << steps[i].mathExpression << "\""
+            << ",\"method\":\"" << steps[i].method << "\"}";
+    }
+    oss << "]";
+    return oss.str();
+}
+
+char* makeLinearResult(const LinearSystemResult& r) {
+    std::ostringstream oss;
+    auto ratToStr = [](const Rational& rat) -> std::string {
+        if (rat.den == 1) return rat.num.toString();
+        return rat.num.toString() + "/" + rat.den.toString();
+    };
+    oss << "{\"ok\":" << (r.ok ? "true" : "false")
+        << ",\"status\":" << static_cast<int>(r.status)
+        << ",\"x\":\"" << (r.ok ? ratToStr(r.x) : "") << "\""
+        << ",\"y\":\"" << (r.ok ? ratToStr(r.y) : "") << "\""
+        << ",\"steps\":" << stepsToJson(r.steps);
+    if (!r.error.message.empty()) {
+        oss << ",\"error\":{\"kind\":\"" << errorKindName(r.error.kind) << "\""
+            << ",\"pos\":" << r.error.pos
+            << ",\"token\":\"" << r.error.token << "\""
+            << ",\"message\":\"" << r.error.message << "\""
+            << ",\"hint\":\"" << r.error.hint << "\"}";
+    }
+    oss << "}";
+    return dupString(oss.str());
+}
+
 }  // namespace
 
 EvalResult engineEval(const std::string& src, const EvalOptions& opts) {
     EvalResult res;
     std::string trimmed = src;
-    // trim spaces for a fast empty-check
     size_t a = trimmed.find_first_not_of(" \t\r\n");
     if (a == std::string::npos) {
         res.err.kind = ErrorKind::Syntax;
@@ -106,7 +168,7 @@ std::string errorJson(const AxialError& e) {
     s += "\"pos\":" + std::to_string(e.pos) + ",";
     s += "\"token\":\"" + jsonEscape(e.token) + "\",";
     s += "\"message\":\"" + jsonEscape(e.message) + "\",";
-    s += "\"hint\":\"" + jsonEscape(e.hint) + "\"";
+    s += "\"hint\":\"" + jsonEscape(e.hint) + "\"}";
     s += "}}";
     return s;
 }
@@ -126,6 +188,40 @@ std::string resultJson(const EvalResult& r) {
     }
     s += "}";
     return s;
+}
+
+char* solveLinearCore(const char* eq1, const char* eq2,
+                      const char* xVar, const char* yVar,
+                      const char* method,
+                      bool (*solver)(const LinearSystem&, LinearSystemResult&)) {
+    if (!eq1 || !eq2) {
+        return dupString(errorJson(AxialError{ErrorKind::Syntax, -1, "",
+                                              "Fehlende Gleichungen", "Beide Gleichungen angeben."}));
+    }
+
+    Rational a1, b1, c1, a2, b2, c2;
+    if (!parseEquation(eq1, a1, b1, c1) || !parseEquation(eq2, a2, b2, c2)) {
+        return dupString(errorJson(AxialError{ErrorKind::Syntax, -1, "",
+                                              "Ungueltiges Gleichungsformat", "Format: a,b,c fuer a*x + b*y = c"}));
+    }
+
+    LinearSystem sys;
+    AxialError normErr;
+    LinearEquation eq1norm, eq2norm;
+    if (!normalizeLinearEquation(a1, b1, c1, eq1norm, normErr) ||
+        !normalizeLinearEquation(a2, b2, c2, eq2norm, normErr)) {
+        return dupString(makeLinearResult(LinearSystemResult{false, LinearSystemStatus::NumericalUncertain, normErr}));
+    }
+    sys.first = eq1norm;
+    sys.second = eq2norm;
+    sys.variables.first = (xVar && xVar[0]) ? xVar : "x";
+    sys.variables.second = (yVar && yVar[0]) ? yVar : "y";
+
+    LinearSystemResult result;
+    if (!solver(sys, result)) {
+        return dupString(makeLinearResult(result));
+    }
+    return dupString(makeLinearResult(result));
 }
 
 }  // namespace
@@ -160,7 +256,6 @@ extern "C" AXIAL_API char* axial_eval(const char* text, const char* options_json
                             }
                             opts.vars.emplace_back(kv.first, val);
                         } else if (v.isString()) {
-                            // parse variable values as expressions themselves
                             EvalResult sub = engineEval(v.string, opts);
                             if (sub.ok) opts.vars.emplace_back(kv.first, sub.value);
                         }
@@ -171,4 +266,40 @@ extern "C" AXIAL_API char* axial_eval(const char* text, const char* options_json
     }
     EvalResult r = engineEval(text, opts);
     return dupString(r.ok ? resultJson(r) : errorJson(r.err));
+}
+
+extern "C" AXIAL_API char* axial_solve_linear_system(const char* eq1, const char* eq2,
+                                                     const char* xVar, const char* yVar,
+                                                     const char* method) {
+    const char* m = (method && method[0]) ? method : "auto";
+    if (strcmp(m, "substitution") == 0) {
+        return solveLinearCore(eq1, eq2, xVar, yVar, m, solveBySubstitution);
+    }
+    if (strcmp(m, "equating") == 0) {
+        return solveLinearCore(eq1, eq2, xVar, yVar, m, solveByEquating);
+    }
+    if (strcmp(m, "addition") == 0) {
+        return solveLinearCore(eq1, eq2, xVar, yVar, m, solveByAddition);
+    }
+    return solveLinearCore(eq1, eq2, xVar, yVar, m, solveLinearSystem);
+}
+
+extern "C" AXIAL_API char* axial_solve_substitution(const char* eq1, const char* eq2,
+                                                    const char* xVar, const char* yVar) {
+    return solveLinearCore(eq1, eq2, xVar, yVar, "substitution", solveBySubstitution);
+}
+
+extern "C" AXIAL_API char* axial_solve_equating(const char* eq1, const char* eq2,
+                                                const char* xVar, const char* yVar) {
+    return solveLinearCore(eq1, eq2, xVar, yVar, "equating", solveByEquating);
+}
+
+extern "C" AXIAL_API char* axial_solve_addition(const char* eq1, const char* eq2,
+                                                const char* xVar, const char* yVar) {
+    return solveLinearCore(eq1, eq2, xVar, yVar, "addition", solveByAddition);
+}
+
+extern "C" AXIAL_API char* axial_solve_linear_system_json(const char* input_json) {
+    return dupString(errorJson(AxialError{ErrorKind::Syntax, -1, "",
+                                          "JSON-Eingabe noch nicht implementiert", "Nutze die einzelnen Parameter-Funktionen."}));
 }

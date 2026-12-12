@@ -9,6 +9,7 @@
 #include "axial/parser.hpp"
 #include "axial/value.hpp"
 #include "axial/vm.hpp"
+#include "axial/linear_system.hpp"
 
 namespace axial {
 
@@ -29,6 +30,28 @@ struct EvalResult {
 // Full pipeline: tokenize → parse → compile → run. Never aborts.
 EvalResult engineEval(const std::string& src, const EvalOptions& opts);
 
+// Linear system solving via C ABI
+struct LinearSystemInput {
+    const char* eq1;              // "a1,b1,c1"  (a1*x + b1*y = c1)
+    const char* eq2;              // "a2,b2,c2"
+    const char* xVar;             // optional, default "x"
+    const char* yVar;             // optional, default "y"
+    const char* method;           // "auto" | "substitution" | "equating" | "addition"
+};
+
+struct LinearSystemOutput {
+    bool ok;
+    int status;                   // 0=Unique, 1=NoSolution, 2=Infinite, 3=Uncertain
+    const char* errorKind;
+    int errorPos;
+    const char* errorToken;
+    const char* errorMessage;
+    const char* errorHint;
+    const char* x;                // solution x as string
+    const char* y;                // solution y as string
+    const char* stepsJson;        // JSON array of steps
+};
+
 }  // namespace axial
 
 // ---------------------------------------------------------------- C ABI
@@ -47,6 +70,22 @@ AXIAL_API const char* axial_version(void);
 //                        "message":"...","hint":"..."}}
 AXIAL_API char* axial_eval(const char* text, const char* options_json);
 AXIAL_API void axial_free(char* p);
+
+// Linear equation system solvers (exact rational arithmetic)
+// Input: eq1="a1,b1,c1", eq2="a2,b2,c2"  meaning a1*x + b1*y = c1
+// method: "auto" | "substitution" (Einsetzungsverfahren) | "equating" (Gleichsetzungsverfahren) | "addition" (Additionsverfahren)
+// Returns JSON with ok, status, x, y, steps[]
+AXIAL_API char* axial_solve_linear_system(const char* eq1, const char* eq2,
+                                          const char* xVar, const char* yVar,
+                                          const char* method);
+AXIAL_API char* axial_solve_linear_system_json(const char* input_json);
+// Separate method calls for learning mode
+AXIAL_API char* axial_solve_substitution(const char* eq1, const char* eq2,
+                                         const char* xVar, const char* yVar);
+AXIAL_API char* axial_solve_equating(const char* eq1, const char* eq2,
+                                     const char* xVar, const char* yVar);
+AXIAL_API char* axial_solve_addition(const char* eq1, const char* eq2,
+                                     const char* xVar, const char* yVar);
 
 #ifdef __cplusplus
 }
