@@ -26,8 +26,8 @@ struct Polynomial {
     int degree() const { return (int)coeffs.size() - 1; }
     bool isZero() const { return coeffs.empty(); }
     bool isConstant() const { return degree() <= 0; }
-    const Rational& leading() const { return coeffs.empty() ? Rational::zero() : coeffs.back(); }
-    const Rational& constant() const { return coeffs.empty() ? Rational::zero() : coeffs[0]; }
+    Rational leading() const { return coeffs.empty() ? Rational::zero() : coeffs.back(); }
+    Rational constant() const { return coeffs.empty() ? Rational::zero() : coeffs[0]; }
 
     // Evaluation at a point (exact rational)
     Rational evaluate(const Rational& x) const;

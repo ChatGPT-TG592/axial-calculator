@@ -79,7 +79,7 @@ static std::string formatPolynomial(const Value& v) {
             s += "-";
         }
         Rational absC = c.sign() < 0 ? c.negated() : c;
-        if (i == 0 || !absC.isInteger() || absC.num() != BigInt::fromInt64(1)) {
+        if (i == 0 || !absC.isInteger() || absC.num().compare(BigInt::fromInt64(1)) != 0) {
             s += absC.toString();
             if (i > 0) s += "*";
         }

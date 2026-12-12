@@ -43,7 +43,7 @@ bool Rational::make(BigInt n, BigInt d, Rational& out, std::string& err) {
     if (d.isNegative()) { n = -n; d = -d; }
     if (n.isZero()) { out = zero(); return true; }
     BigInt g = BigInt::gcd(n, d);
-    if (!(g == BigInt::fromInt64(1))) { n = n / g; d = d / g; }
+    if (g.compare(BigInt::fromInt64(1)) != 0) { n = n / g; d = d / g; }
     // division via divmod semantics: use operator/-style from BigInt (exact)
     // BigInt division produces truncated quotient; n/g, d/g are exact here.
     out = fromMagOrExact(n, d);
@@ -106,7 +106,7 @@ Rational Rational::add(const Rational& o) const {
     r.d = l;
     if (r.n.isZero()) return zero();
     BigInt g2 = BigInt::gcd(r.n, l);
-    if (!(g2 == BigInt::fromInt64(1))) { r.n = r.n / g2; r.d = l / g2; }
+    if (g2.compare(BigInt::fromInt64(1)) != 0) { r.n = r.n / g2; r.d = l / g2; }
     if (r.n.isZero()) r.d = BigInt::fromInt64(1);
     return r;
 }
@@ -122,7 +122,7 @@ int Rational::compare(const Rational& a, const Rational& b) {
 
 Rational Rational::mul(const Rational& o) const {
     if (isZero() || o.isZero()) return zero();
-    if (d == BigInt::fromInt64(1) && o.d == BigInt::fromInt64(1)) {
+    if (d.compare(BigInt::fromInt64(1)) == 0 && o.d.compare(BigInt::fromInt64(1)) == 0) {
         Rational r;                      // integer fast path: no gcd
         r.n = n * o.n;
         return r;
@@ -218,7 +218,7 @@ double Rational::toDouble() const {
 std::string Rational::toString() const {
     if (n.isZero()) return "0";
     std::string ns = n.toDecimal();
-    if (d == BigInt::fromInt64(1)) return ns;
+    if (d.compare(BigInt::fromInt64(1)) == 0) return ns;
     return ns + "/" + d.toDecimal();
 }
 

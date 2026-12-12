@@ -173,9 +173,9 @@ Polynomial Polynomial::gcd(Polynomial a, Polynomial b) {
 }
 
 Polynomial Polynomial::monic() const {
-    if (isZero()) return *this;
-    Rational lc = leading();
-    if (lc.isInteger() && lc.num() == BigInt::fromInt64(1)) return *this;
+if (isZero()) return *this;
+Rational lc = leading();
+if (lc.isInteger() && lc.num().compare(BigInt::fromInt64(1)) == 0) return *this;
     std::vector<Rational> result;
     result.reserve(coeffs.size());
     for (const auto& c : coeffs) {
@@ -413,7 +413,7 @@ std::string Polynomial::toString(const std::string& var) const {
             s += "-";
         }
         Rational absC = c.sign() < 0 ? c.negated() : c;
-        if (i == 0 || !absC.isInteger() || absC.num() != BigInt::fromInt64(1)) {
+        if (i == 0 || !absC.isInteger() || absC.num().compare(BigInt::fromInt64(1)) != 0) {
             s += absC.toString();
             if (i > 0) s += "*";
         }
