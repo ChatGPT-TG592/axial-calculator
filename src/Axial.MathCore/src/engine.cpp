@@ -307,3 +307,122 @@ extern "C" AXIAL_API char* axial_solve_linear_system_json(const char* input_json
     return dupString(errorJson(AxialError{ErrorKind::Syntax, -1, "",
                                           "JSON-Eingabe noch nicht implementiert", "Nutze die einzelnen Parameter-Funktionen."}));
 }
+
+// ============================================================
+// POLYNOMIAL C ABI
+// ============================================================
+
+namespace {
+
+std::string parseCoeffsJson(const char* json, std::vector<Rational>& out) {
+    if (!json || json[0] == '\0') {
+        return "Leere Koeffizienten-Liste";
+    }
+    std::string jerr;
+    int jpos = -1;
+    JsonValue root;
+    if (!jsonParse(json, root, jerr, jpos) || !root.isArray()) {
+        return "Ungueltiges JSON-Array erwartet";
+    }
+    out.clear();
+    out.reserve(root.array.size());
+    for (const auto& v : root.array) {
+        Rational r;
+        if (v.isString()) {
+            if (!parseRational(v.string, r)) {
+                return "Ungueltiger Koeffizient: " + v.string;
+            }
+        } else if (v.isNumber()) {
+            // Parse as rational from double
+            if (!Rational::fromDouble(v.number, r.q)) {
+                r = Rational::zero();
+            } else {
+                r.kind = ValueKind::Rational;
+            }
+        } else {
+            return "Array-Element muss String oder Zahl sein";
+        }
+        out.push_back(r);
+    }
+    return "";
+}
+
+char* makePolyRootsResult(const Polynomial& p) {
+    std::ostringstream oss;
+    auto roots = p.allRoots();
+    oss << "{\"ok\":true,\"roots\":[";
+    for (size_t i = 0; i < roots.size(); ++i) {
+        if (i > 0) oss << ",";
+        const auto& ri = roots[i];
+        oss << "{\"exact\":\"" << ri.exact.toString() << "\""
+            << ",\"approxReal\":" << ri.approxReal
+            << ",\"approxImag\":" << ri.approxImag
+            << ",\"isExactRational\":" << (ri.isExactRational ? "true" : "false")
+            << ",\"multiplicity\":" << ri.multiplicity << "}";
+    }
+    oss << "]}";
+    return dupString(oss.str());
+}
+
+char* makePolyExprResult(const Polynomial& p, const char* var) {
+    std::ostringstream oss;
+    oss << "{\"ok\":true,\"expr\":\"" << p.toString(var ? var : "x") << "\"}";
+    return dupString(oss.str());
+}
+
+char* makePolyFactorResult(const std::vector<std::pair<Polynomial, int>>& factors, const char* var) {
+    std::ostringstream oss;
+    oss << "{\"ok\":true,\"factors\":[";
+    for (size_t i = 0; i < factors.size(); ++i) {
+        if (i > 0) oss << ",";
+        const auto& [poly, mult] = factors[i];
+        oss << "{\"expr\":\"" << poly.toString(var ? var : "x") << "\",\"multiplicity\":" << mult << "}";
+    }
+    oss << "]}";
+    return dupString(oss.str());
+}
+
+}  // namespace
+
+extern "C" AXIAL_API char* axial_poly_roots(const char* coeffsJson, const char* var) {
+    std::vector<Rational> coeffs;
+    std::string err = parseCoeffsJson(coeffsJson, coeffs);
+    if (!err.empty()) {
+        return dupString(errorJson(AxialError{ErrorKind::Syntax, -1, "", err, ""}));
+    }
+    Polynomial p(coeffs);
+    return makePolyRootsResult(p);
+}
+
+extern "C" AXIAL_API char* axial_poly_derivative(const char* coeffsJson, const char* var) {
+    std::vector<Rational> coeffs;
+    std::string err = parseCoeffsJson(coeffsJson, coeffs);
+    if (!err.empty()) {
+        return dupString(errorJson(AxialError{ErrorKind::Syntax, -1, "", err, ""}));
+    }
+    Polynomial p(coeffs);
+    Polynomial d = p.derivative();
+    return makePolyExprResult(d, var);
+}
+
+extern "C" AXIAL_API char* axial_poly_integral(const char* coeffsJson, const char* var) {
+    std::vector<Rational> coeffs;
+    std::string err = parseCoeffsJson(coeffsJson, coeffs);
+    if (!err.empty()) {
+        return dupString(errorJson(AxialError{ErrorKind::Syntax, -1, "", err, ""}));
+    }
+    Polynomial p(coeffs);
+    Polynomial i = p.integral();
+    return makePolyExprResult(i, var);
+}
+
+extern "C" AXIAL_API char* axial_poly_factor_squarefree(const char* coeffsJson, const char* var) {
+    std::vector<Rational> coeffs;
+    std::string err = parseCoeffsJson(coeffsJson, coeffs);
+    if (!err.empty()) {
+        return dupString(errorJson(AxialError{ErrorKind::Syntax, -1, "", err, ""}));
+    }
+    Polynomial p(coeffs);
+    auto factors = p.squareFreeFactorization();
+    return makePolyFactorResult(factors, var);
+}
