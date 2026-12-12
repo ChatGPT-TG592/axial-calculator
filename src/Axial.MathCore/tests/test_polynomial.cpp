@@ -258,3 +258,89 @@ TEST(polynomial_from_roots) {
     CHECK(ratEq(p.coeffs[2], R(0)));
     CHECK(ratEq(p.coeffs[3], R(1)));
 }
+
+// ===== Curve Discussion =====
+
+// f(x) = x^3 - 3x^2 + 2 = (x-1)(x^2 - 2x - 2) -> roots at 1, 1±√3
+// f'(x) = 3x^2 - 6x = 3x(x-2) -> critical points at x=0, x=2
+// f''(x) = 6x - 6 -> inflection at x=1
+TEST(polynomial_curve_discussion_cubic) {
+    // x^3 - 3x^2 + 0x + 2
+    Polynomial p({R(2), R(0), R(-3), R(1)});
+
+    // Critical points: f'(x) = 3x^2 - 6x = 0 -> x=0, x=2
+    auto cp = p.criticalPoints();
+    CHECK(cp.size() == 2);
+    CHECK(ratEq(cp[0].x, R(0)) || ratEq(cp[1].x, R(0)));
+    CHECK(ratEq(cp[0].x, R(2)) || ratEq(cp[1].x, R(2)));
+
+    // Classify: f''(x) = 6x - 6
+    // at x=0: f''(0) = -6 < 0 -> maximum
+    // at x=2: f''(2) = 6 > 0 -> minimum
+    bool hasMax = false, hasMin = false;
+    for (const auto& c : cp) {
+        if (c.type == Polynomial::CriticalPoint::Type::Maximum) hasMax = true;
+        if (c.type == Polynomial::CriticalPoint::Type::Minimum) hasMin = true;
+    }
+    CHECK(hasMax && hasMin);
+
+    // Inflection points: f''(x) = 6x - 6 = 0 -> x=1
+    auto ip = p.inflectionPoints();
+    CHECK(ip.size() == 1);
+    CHECK(ratEq(ip[0].x, R(1)));
+
+    // Monotonicity
+    auto mono = p.monotonicity();
+    CHECK(mono.size() == 3); // (-inf, 0], [0, 2], [2, +inf)
+
+    // Sign intervals
+    auto sign = p.signIntervals();
+    CHECK(sign.size() >= 1);
+
+    // Full analysis
+    auto result = analyzeCurve(p);
+    CHECK(result.criticalPoints.size() == 2);
+    CHECK(result.inflectionPoints.size() == 1);
+    CHECK(result.roots.size() >= 1);
+    CHECK(!result.derivative.toString().empty());
+    CHECK(!result.secondDerivative.toString().empty());
+}
+
+// f(x) = x^2 - 4 = (x-2)(x+2) -> roots ±2
+// f'(x) = 2x -> critical at x=0 (minimum)
+// f''(x) = 2 -> no inflection points
+TEST(polynomial_curve_discussion_quadratic) {
+    Polynomial p({R(-4), R(0), R(1)}); // x^2 - 4
+
+    auto cp = p.criticalPoints();
+    CHECK(cp.size() == 1);
+    CHECK(ratEq(cp[0].x, R(0)));
+    CHECK(cp[0].type == Polynomial::CriticalPoint::Type::Minimum);
+
+    auto ip = p.inflectionPoints();
+    CHECK(ip.empty()); // Quadratic has no inflection points
+
+    auto result = analyzeCurve(p);
+    CHECK(result.criticalPoints.size() == 1);
+    CHECK(result.inflectionPoints.empty());
+    CHECK(result.roots.size() == 2); // ±2
+}
+
+// f(x) = x^3 - x = x(x-1)(x+1) -> roots -1, 0, 1
+// f'(x) = 3x^2 - 1 -> critical at x = ±1/√3 (irrational, not exact rational)
+// f''(x) = 6x -> inflection at x=0
+TEST(polynomial_curve_discussion_irrational_critical) {
+    Polynomial p({R(0), R(-1), R(0), R(1)}); // x^3 - x
+
+    auto cp = p.criticalPoints();
+    // Critical points at ±1/√3 (irrational) -> should still be found numerically
+    CHECK(cp.size() == 2);
+
+    auto ip = p.inflectionPoints();
+    CHECK(ip.size() == 1);
+    CHECK(ratEq(ip[0].x, R(0)));
+
+    auto result = analyzeCurve(p);
+    CHECK(result.roots.size() == 3); // -1, 0, 1
+    CHECK(result.criticalPoints.size() == 2);
+}
