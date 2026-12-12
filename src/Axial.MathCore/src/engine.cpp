@@ -34,15 +34,19 @@ bool parseRational(const std::string& s, Rational& out) {
     size_t slash = s.find('/');
     if (slash == std::string::npos) {
         BigInt n;
-        if (!BigInt::fromString(s, n)) return false;
-        out = Rational(n, BigInt(1));
+        if (!BigInt::fromDecimal(s, n)) return false;
+        Rational r;
+        std::string err;
+        if (!Rational::make(n, BigInt::fromInt64(1), r, err)) return false;
+        out = r;
         return true;
     }
     BigInt num, den;
-    if (!BigInt::fromString(s.substr(0, slash), num)) return false;
-    if (!BigInt::fromString(s.substr(slash + 1), den)) return false;
+    if (!BigInt::fromDecimal(s.substr(0, slash), num)) return false;
+    if (!BigInt::fromDecimal(s.substr(slash + 1), den)) return false;
     if (den.isZero()) return false;
-    out = Rational(num, den);
+    std::string err;
+    if (!Rational::make(num, den, out, err)) return false;
     return true;
 }
 
@@ -71,14 +75,10 @@ std::string stepsToJson(const std::vector<SolutionStep>& steps) {
 
 char* makeLinearResult(const LinearSystemResult& r) {
     std::ostringstream oss;
-    auto ratToStr = [](const Rational& rat) -> std::string {
-        if (rat.den == 1) return rat.num.toString();
-        return rat.num.toString() + "/" + rat.den.toString();
-    };
     oss << "{\"ok\":" << (r.ok ? "true" : "false")
         << ",\"status\":" << static_cast<int>(r.status)
-        << ",\"x\":\"" << (r.ok ? ratToStr(r.x) : "") << "\""
-        << ",\"y\":\"" << (r.ok ? ratToStr(r.y) : "") << "\""
+        << ",\"x\":\"" << (r.ok ? r.x.toString() : "") << "\""
+        << ",\"y\":\"" << (r.ok ? r.y.toString() : "") << "\""
         << ",\"steps\":" << stepsToJson(r.steps);
     if (!r.error.message.empty()) {
         oss << ",\"error\":{\"kind\":\"" << errorKindName(r.error.kind) << "\""
@@ -210,7 +210,11 @@ char* solveLinearCore(const char* eq1, const char* eq2,
     LinearEquation eq1norm, eq2norm;
     if (!normalizeLinearEquation(a1, b1, c1, eq1norm, normErr) ||
         !normalizeLinearEquation(a2, b2, c2, eq2norm, normErr)) {
-        return dupString(makeLinearResult(LinearSystemResult{false, LinearSystemStatus::NumericalUncertain, normErr}));
+        LinearSystemResult failResult;
+        failResult.ok = false;
+        failResult.status = LinearSystemStatus::NumericalUncertain;
+        failResult.error = normErr;
+        return dupString(makeLinearResult(failResult));
     }
     sys.first = eq1norm;
     sys.second = eq2norm;
