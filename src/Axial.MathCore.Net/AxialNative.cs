@@ -72,6 +72,67 @@ public sealed class PolynomialResult
     public string? ErrorHint { get; init; }
 }
 
+/// <summary>Critical point (extremum or saddle) from curve discussion.</summary>
+public sealed class CriticalPoint
+{
+    public string ExactX { get; init; } = "";          // Exact rational x
+    public double ApproxX { get; init; }               // Approximate x
+    public string ExactY { get; init; } = "";          // Exact rational y
+    public double ApproxY { get; init; }               // Approximate y
+    public bool IsExactRational { get; init; }         // True if exact rational
+    public string Type { get; init; } = "";            // "maximum" | "minimum" | "saddle" | "undetermined"
+}
+
+/// <summary>Inflection point (Wendepunkt) from curve discussion.</summary>
+public sealed class InflectionPoint
+{
+    public string ExactX { get; init; } = "";
+    public double ApproxX { get; init; }
+    public string ExactY { get; init; } = "";
+    public double ApproxY { get; init; }
+    public bool IsExactRational { get; init; }
+}
+
+/// <summary>Monotonicity interval (Monotonieintervall).</summary>
+public sealed class MonotonicInterval
+{
+    public string Left { get; init; } = "";
+    public string Right { get; init; } = "";
+    public bool LeftInclusive { get; init; }
+    public bool RightInclusive { get; init; }
+    public bool IsIncreasing { get; init; }
+    public double ApproxLeft { get; init; }
+    public double ApproxRight { get; init; }
+}
+
+/// <summary>Sign interval (Vorzeichenintervall).</summary>
+public sealed class SignInterval
+{
+    public string Left { get; init; } = "";
+    public string Right { get; init; } = "";
+    public bool LeftInclusive { get; init; }
+    public bool RightInclusive { get; init; }
+    public bool IsPositive { get; init; }
+    public double ApproxLeft { get; init; }
+    public double ApproxRight { get; init; }
+}
+
+/// <summary>Complete curve discussion result (Kurvendiskussion).</summary>
+public sealed class CurveDiscussionResult
+{
+    public bool Ok { get; init; }
+    public List<CriticalPoint> CriticalPoints { get; init; } = new();
+    public List<InflectionPoint> InflectionPoints { get; init; } = new();
+    public List<MonotonicInterval> Monotonicity { get; init; } = new();
+    public List<SignInterval> SignIntervals { get; init; } = new();
+    public string Derivative { get; init; } = "";
+    public string SecondDerivative { get; init; } = "";
+    public List<PolynomialRoot> Roots { get; init; } = new();
+    public string? ErrorKind { get; init; }
+    public string? ErrorMessage { get; init; }
+    public string? ErrorHint { get; init; }
+}
+
 public enum AxialAngleMode { Deg, Rad, Gon }
 public enum LinearSolveMethod { Auto, Substitution, Equating, Addition }
 
@@ -120,6 +181,11 @@ public static class AxialNative
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
     private static extern IntPtr axial_poly_factor_squarefree(
+        IntPtr coeffsJson, IntPtr var);
+
+    // Curve discussion (Kurvendiskussion)
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+    private static extern IntPtr axial_poly_curve_discussion(
         IntPtr coeffsJson, IntPtr var);
 
     /// <summary>Core version string, e.g. "0.1.0".</summary>
@@ -262,6 +328,40 @@ public static class AxialNative
     {
         string json = "[" + string.Join(",", coeffs.Select(c => "\"" + c + "\"")) + "]";
         return PolyCall(json, var, axial_poly_factor_squarefree, ParsePolyFactors);
+    }
+
+    /// <summary>
+    /// Vollständige Kurvendiskussion: Nullstellen, Extremstellen, Wendepunkte,
+    /// Monotonieintervalle, Vorzeichenintervalle, Ableitungen.
+    /// </summary>
+    public static CurveDiscussionResult GetCurveDiscussion(List<string> coeffs, string var = "x")
+    {
+        string json = "[" + string.Join(",", coeffs.Select(c => "\"" + c + "\"")) + "]";
+        IntPtr pJson = Marshal.StringToCoTaskMemUTF8(json);
+        IntPtr pVar = Marshal.StringToCoTaskMemUTF8(var);
+        IntPtr res = IntPtr.Zero;
+        try
+        {
+            res = axial_poly_curve_discussion(pJson, pVar);
+            if (res == IntPtr.Zero)
+                return CurveFail("Internal", "Kern antwortete nicht", "");
+            string jsonResult = Marshal.PtrToStringUTF8(res) ?? "";
+            return ParseCurveDiscussion(jsonResult);
+        }
+        catch (DllNotFoundException)
+        {
+            return CurveFail("Internal", "Mathe-Kern (axial_mathcore_dll.dll) nicht gefunden", "");
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return CurveFail("Internal", "Mathe-Kern-ABI passt nicht zur DLL (Kurvendiskussion fehlt)", "");
+        }
+        finally
+        {
+            if (res != IntPtr.Zero) axial_free(res);
+            Marshal.FreeCoTaskMem(pJson);
+            Marshal.FreeCoTaskMem(pVar);
+        }
     }
 
     private delegate IntPtr PolyFunc(IntPtr coeffsJson, IntPtr var);
@@ -513,4 +613,118 @@ public static class AxialNative
             return PolyFail("Internal", "Kern-Antwort nicht lesbar: " + json, "");
         }
     }
+
+    private static CurveDiscussionResult ParseCurveDiscussion(string json)
+    {
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(json);
+            JsonElement root = doc.RootElement;
+            bool ok = root.TryGetProperty("ok", out JsonElement okEl) && okEl.GetBoolean();
+
+            var result = new CurveDiscussionResult { Ok = ok };
+
+            if (ok)
+            {
+                if (root.TryGetProperty("criticalPoints", out JsonElement cpEl) && cpEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var cp in cpEl.EnumerateArray())
+                    {
+                        result.CriticalPoints.Add(new CriticalPoint
+                        {
+                            ExactX = cp.TryGetProperty("x", out JsonElement ex) ? ex.GetString() ?? "" : "",
+                            ApproxX = cp.TryGetProperty("approxX", out JsonElement ax) ? ax.GetDouble() : 0.0,
+                            ExactY = cp.TryGetProperty("y", out JsonElement ey) ? ey.GetString() ?? "" : "",
+                            ApproxY = cp.TryGetProperty("approxY", out JsonElement ay) ? ay.GetDouble() : 0.0,
+                            IsExactRational = cp.TryGetProperty("isExactRational", out JsonElement ier) && ier.GetBoolean(),
+                            Type = cp.TryGetProperty("type", out JsonElement tp) ? tp.GetString() ?? "" : ""
+                        });
+                    }
+                }
+
+                if (root.TryGetProperty("inflectionPoints", out JsonElement ipEl) && ipEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var ip in ipEl.EnumerateArray())
+                    {
+                        result.InflectionPoints.Add(new InflectionPoint
+                        {
+                            ExactX = ip.TryGetProperty("x", out JsonElement ex) ? ex.GetString() ?? "" : "",
+                            ApproxX = ip.TryGetProperty("approxX", out JsonElement ax) ? ax.GetDouble() : 0.0,
+                            ExactY = ip.TryGetProperty("y", out JsonElement ey) ? ey.GetString() ?? "" : "",
+                            ApproxY = ip.TryGetProperty("approxY", out JsonElement ay) ? ay.GetDouble() : 0.0,
+                            IsExactRational = ip.TryGetProperty("isExactRational", out JsonElement ier) && ier.GetBoolean()
+                        });
+                    }
+                }
+
+                if (root.TryGetProperty("monotonicity", out JsonElement mEl) && mEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var m in mEl.EnumerateArray())
+                    {
+                        result.Monotonicity.Add(new MonotonicInterval
+                        {
+                            Left = m.TryGetProperty("left", out JsonElement le) ? le.GetString() ?? "" : "",
+                            Right = m.TryGetProperty("right", out JsonElement ri) ? ri.GetString() ?? "" : "",
+                            LeftInclusive = m.TryGetProperty("leftInclusive", out JsonElement li) && li.GetBoolean(),
+                            RightInclusive = m.TryGetProperty("rightInclusive", out JsonElement ri) && ri.GetBoolean(),
+                            IsIncreasing = m.TryGetProperty("isIncreasing", out JsonElement ii) && ii.GetBoolean(),
+                            ApproxLeft = m.TryGetProperty("approxLeft", out JsonElement al) ? al.GetDouble() : 0.0,
+                            ApproxRight = m.TryGetProperty("approxRight", out JsonElement ar) ? ar.GetDouble() : 0.0
+                        });
+                    }
+                }
+
+                if (root.TryGetProperty("signIntervals", out JsonElement sEl) && sEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var s in sEl.EnumerateArray())
+                    {
+                        result.SignIntervals.Add(new SignInterval
+                        {
+                            Left = s.TryGetProperty("left", out JsonElement le) ? le.GetString() ?? "" : "",
+                            Right = s.TryGetProperty("right", out JsonElement ri) ? ri.GetString() ?? "" : "",
+                            LeftInclusive = s.TryGetProperty("leftInclusive", out JsonElement li) && li.GetBoolean(),
+                            RightInclusive = s.TryGetProperty("rightInclusive", out JsonElement ri) && ri.GetBoolean(),
+                            IsPositive = s.TryGetProperty("isPositive", out JsonElement ip) && ip.GetBoolean(),
+                            ApproxLeft = s.TryGetProperty("approxLeft", out JsonElement al) ? al.GetDouble() : 0.0,
+                            ApproxRight = s.TryGetProperty("approxRight", out JsonElement ar) ? ar.GetDouble() : 0.0
+                        });
+                    }
+                }
+
+                result.Derivative = root.TryGetProperty("derivative", out JsonElement de) ? de.GetString() ?? "" : "";
+                result.SecondDerivative = root.TryGetProperty("secondDerivative", out JsonElement sde) ? sde.GetString() ?? "" : "";
+
+                if (root.TryGetProperty("roots", out JsonElement rEl) && rEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var r in rEl.EnumerateArray())
+                    {
+                        result.Roots.Add(new PolynomialRoot
+                        {
+                            Exact = r.TryGetProperty("exact", out JsonElement ex) ? ex.GetString() ?? "" : "",
+                            ApproxReal = r.TryGetProperty("approxReal", out JsonElement ar) ? ar.GetDouble() : 0.0,
+                            ApproxImag = r.TryGetProperty("approxImag", out JsonElement ai) ? ai.GetDouble() : 0.0,
+                            IsExactRational = r.TryGetProperty("isExactRational", out JsonElement ier) && ier.GetBoolean(),
+                            Multiplicity = r.TryGetProperty("multiplicity", out JsonElement mult) ? mult.GetInt32() : 1
+                        });
+                    }
+                }
+            }
+
+            if (!ok && root.TryGetProperty("error", out JsonElement err))
+            {
+                result.ErrorKind = err.TryGetProperty("kind", out JsonElement k) ? k.GetString() : "Unknown";
+                result.ErrorMessage = err.TryGetProperty("message", out JsonElement m) ? m.GetString() : "";
+                result.ErrorHint = err.TryGetProperty("hint", out JsonElement h) ? h.GetString() : "";
+            }
+
+            return result;
+        }
+        catch (JsonException)
+        {
+            return CurveFail("Internal", "Kern-Antwort nicht lesbar: " + json, "");
+        }
+    }
+
+    private static CurveDiscussionResult CurveFail(string kind, string msg, string hint)
+        => new() { Ok = false, ErrorKind = kind, ErrorMessage = msg, ErrorHint = hint };
 }

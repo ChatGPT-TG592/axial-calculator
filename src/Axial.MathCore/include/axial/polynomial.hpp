@@ -72,8 +72,71 @@ struct Polynomial {
     };
     std::vector<RootInfo> allRoots() const;
 
+    // ============================================================
+    // KURVENDISKUSSION (Curve Discussion)
+    // ============================================================
+
+    // Critical points: roots of derivative (exact rational where possible)
+    struct CriticalPoint {
+        Rational x;               // exact rational if possible
+        double approxX;           // approximate for display
+        Rational y;               // exact function value
+        double approxY;
+        bool isExactRational;
+        // Classification via second derivative test
+        enum class Type { Maximum, Minimum, Saddle, Undetermined } type;
+    };
+    std::vector<CriticalPoint> criticalPoints() const;
+
+    // Inflection points: roots of second derivative
+    struct InflectionPoint {
+        Rational x;
+        double approxX;
+        Rational y;
+        double approxY;
+        bool isExactRational;
+    };
+    std::vector<InflectionPoint> inflectionPoints() const;
+
+    // Monotonicity intervals between critical points
+    struct MonotonicInterval {
+        Rational left;            // interval boundary (or -inf)
+        Rational right;           // interval boundary (or +inf)
+        bool leftInclusive;
+        bool rightInclusive;
+        bool isIncreasing;
+        double approxLeft;        // for display
+        double approxRight;
+    };
+    std::vector<MonotonicInterval> monotonicity() const;
+
+    // Sign intervals (where polynomial is positive/negative)
+    struct SignInterval {
+        Rational left;
+        Rational right;
+        bool leftInclusive;
+        bool rightInclusive;
+        bool isPositive;
+        double approxLeft;
+        double approxRight;
+    };
+    std::vector<SignInterval> signIntervals() const;
+
     std::string toString(const std::string& var = "x") const;
 };
+
+// Full curve discussion result for UI
+struct CurveDiscussionResult {
+    std::vector<Polynomial::CriticalPoint> criticalPoints;
+    std::vector<Polynomial::InflectionPoint> inflectionPoints;
+    std::vector<Polynomial::MonotonicInterval> monotonicity;
+    std::vector<Polynomial::SignInterval> signIntervals;
+    Polynomial derivative;
+    Polynomial secondDerivative;
+    std::vector<Polynomial::RootInfo> roots;  // includes multiplicities
+};
+
+CurveDiscussionResult analyzeCurve(const Polynomial& p);
 
 // Companion functions
 Polynomial polyFromCoeffs(const std::vector<Rational>& c);

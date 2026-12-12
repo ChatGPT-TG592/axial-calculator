@@ -113,6 +113,10 @@ AXIAL_API char* axial_poly_integral(const char* coeffsJson, const char* var);
 // Factorization (square-free)
 AXIAL_API char* axial_poly_factor_squarefree(const char* coeffsJson, const char* var);
 
+// Curve discussion (Kurvendiskussion)
+// Returns complete analysis: critical points, inflection points, monotonicity, sign intervals
+AXIAL_API char* axial_poly_curve_discussion(const char* coeffsJson, const char* var);
+
 #ifdef __cplusplus
 }
 #endif

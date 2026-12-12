@@ -426,3 +426,94 @@ extern "C" AXIAL_API char* axial_poly_factor_squarefree(const char* coeffsJson, 
     auto factors = p.squareFreeFactorization();
     return makePolyFactorResult(factors, var);
 }
+
+// Curve discussion (Kurvendiskussion)
+extern "C" AXIAL_API char* axial_poly_curve_discussion(const char* coeffsJson, const char* var) {
+    std::vector<Rational> coeffs;
+    std::string err = parseCoeffsJson(coeffsJson, coeffs);
+    if (!err.empty()) {
+        return dupString(errorJson(AxialError{ErrorKind::Syntax, -1, "", err, ""}));
+    }
+    Polynomial p(coeffs);
+    CurveDiscussionResult result = analyzeCurve(p);
+
+    std::ostringstream oss;
+    oss << "{\"ok\":true";
+
+    // Critical points
+    oss << ",\"criticalPoints\":[";
+    for (size_t i = 0; i < result.criticalPoints.size(); ++i) {
+        if (i > 0) oss << ",";
+        const auto& cp = result.criticalPoints[i];
+        const char* typeStr = "";
+        switch (cp.type) {
+            case Polynomial::CriticalPoint::Type::Maximum: typeStr = "maximum"; break;
+            case Polynomial::CriticalPoint::Type::Minimum: typeStr = "minimum"; break;
+            case Polynomial::CriticalPoint::Type::Saddle: typeStr = "saddle"; break;
+            default: typeStr = "undetermined";
+        }
+        oss << "{\"x\":\"" << cp.x.toString() << "\",\"approxX\":" << cp.approxX
+            << ",\"y\":\"" << cp.y.toString() << "\",\"approxY\":" << cp.approxY
+            << ",\"isExactRational\":" << (cp.isExactRational ? "true" : "false")
+            << ",\"type\":\"" << typeStr << "\"}";
+    }
+    oss << "]";
+
+    // Inflection points
+    oss << ",\"inflectionPoints\":[";
+    for (size_t i = 0; i < result.inflectionPoints.size(); ++i) {
+        if (i > 0) oss << ",";
+        const auto& ip = result.inflectionPoints[i];
+        oss << "{\"x\":\"" << ip.x.toString() << "\",\"approxX\":" << ip.approxX
+            << ",\"y\":\"" << ip.y.toString() << "\",\"approxY\":" << ip.approxY
+            << ",\"isExactRational\":" << (ip.isExactRational ? "true" : "false") << "}";
+    }
+    oss << "]";
+
+    // Monotonicity
+    oss << ",\"monotonicity\":[";
+    for (size_t i = 0; i < result.monotonicity.size(); ++i) {
+        if (i > 0) oss << ",";
+        const auto& m = result.monotonicity[i];
+        oss << "{\"left\":\"" << m.left.toString() << "\",\"right\":\"" << m.right.toString() << "\""
+            << ",\"leftInclusive\":" << (m.leftInclusive ? "true" : "false")
+            << ",\"rightInclusive\":" << (m.rightInclusive ? "true" : "false")
+            << ",\"isIncreasing\":" << (m.isIncreasing ? "true" : "false")
+            << ",\"approxLeft\":" << m.approxLeft
+            << ",\"approxRight\":" << m.approxRight << "}";
+    }
+    oss << "]";
+
+    // Sign intervals
+    oss << ",\"signIntervals\":[";
+    for (size_t i = 0; i < result.signIntervals.size(); ++i) {
+        if (i > 0) oss << ",";
+        const auto& s = result.signIntervals[i];
+        oss << "{\"left\":\"" << s.left.toString() << "\",\"right\":\"" << s.right.toString() << "\""
+            << ",\"leftInclusive\":" << (s.leftInclusive ? "true" : "false")
+            << ",\"rightInclusive\":" << (s.rightInclusive ? "true" : "false")
+            << ",\"isPositive\":" << (s.isPositive ? "true" : "false")
+            << ",\"approxLeft\":" << s.approxLeft
+            << ",\"approxRight\":" << s.approxRight << "}";
+    }
+    oss << "]";
+
+    // Derivative & second derivative expressions
+    oss << ",\"derivative\":\"" << result.derivative.toString(var ? var : "x") << "\""
+        << ",\"secondDerivative\":\"" << result.secondDerivative.toString(var ? var : "x") << "\"";
+
+    // Roots
+    oss << ",\"roots\":[";
+    for (size_t i = 0; i < result.roots.size(); ++i) {
+        if (i > 0) oss << ",";
+        const auto& r = result.roots[i];
+        oss << "{\"exact\":\"" << r.exact.toString() << "\""
+            << ",\"approxReal\":" << r.approxReal
+            << ",\"approxImag\":" << r.approxImag
+            << ",\"isExactRational\":" << (r.isExactRational ? "true" : "false")
+            << ",\"multiplicity\":" << r.multiplicity << "}";
+    }
+    oss << "]}";
+
+    return dupString(oss.str());
+}
