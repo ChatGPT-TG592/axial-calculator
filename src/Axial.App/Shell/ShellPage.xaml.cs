@@ -7,6 +7,7 @@ using System.Linq;
 using Axial.App.Modules;
 using Axial.App.Services;
 using Axial.App.Modules.Calculator;
+using Axial.App.Modules.Algebra;
 
 namespace Axial.App.Shell;
 
@@ -26,6 +27,7 @@ public sealed partial class ShellPage : Page
 
         // Module registrieren
         ModuleRegistry.Register(new CalculatorModule());
+        ModuleRegistry.Register(new AlgebraModule());
 
         // Status: Kern-Version
         StatusChip.Text = "Kern " + AxialNativeVersion();
