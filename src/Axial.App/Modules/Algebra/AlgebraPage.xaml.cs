@@ -23,6 +23,21 @@ public sealed partial class AlgebraPage : Page, INotifyPropertyChanged
     private ObservableCollection<PolyFactorVM> _polyFactors = new();
     public ObservableCollection<PolyFactorVM> PolyFactors => _polyFactors;
 
+    private ObservableCollection<CurveRootVM> _curveRoots = new();
+    public ObservableCollection<CurveRootVM> CurveRoots => _curveRoots;
+
+    private ObservableCollection<CriticalPointVM> _criticalPoints = new();
+    public ObservableCollection<CriticalPointVM> CriticalPoints => _criticalPoints;
+
+    private ObservableCollection<InflectionPointVM> _inflectionPoints = new();
+    public ObservableCollection<InflectionPointVM> InflectionPoints => _inflectionPoints;
+
+    private ObservableCollection<MonotonicIntervalVM> _monotonicity = new();
+    public ObservableCollection<MonotonicIntervalVM> Monotonicity => _monotonicity;
+
+    private ObservableCollection<SignIntervalVM> _signIntervals = new();
+    public ObservableCollection<SignIntervalVM> SignIntervals => _signIntervals;
+
     public AlgebraPage()
     {
         InitializeComponent();
@@ -255,6 +270,11 @@ public sealed partial class AlgebraPage : Page, INotifyPropertyChanged
         PolyRootsBorder.Visibility = Visibility.Collapsed;
         PolyExprBorder.Visibility = Visibility.Collapsed;
         PolyFactorBorder.Visibility = Visibility.Collapsed;
+        PolyCurveDiscussionBorder.Visibility = Visibility.Collapsed;
+        CriticalPointsBorder.Visibility = Visibility.Collapsed;
+        InflectionPointsBorder.Visibility = Visibility.Collapsed;
+        MonotonicityBorder.Visibility = Visibility.Collapsed;
+        SignIntervalsBorder.Visibility = Visibility.Collapsed;
         PolyErrorText.Visibility = Visibility.Collapsed;
     }
 
@@ -269,6 +289,7 @@ public sealed partial class AlgebraPage : Page, INotifyPropertyChanged
     private void OnPolyDerivative(object sender, RoutedEventArgs e) => PolyOperation("derivative");
     private void OnPolyIntegral(object sender, RoutedEventArgs e) => PolyOperation("integral");
     private void OnPolyFactor(object sender, RoutedEventArgs e) => PolyOperation("factor");
+    private void OnPolyCurveDiscussion(object sender, RoutedEventArgs e) => PolyOperation("curvediscussion");
 
     private void PolyOperation(string op)
     {
@@ -284,30 +305,24 @@ public sealed partial class AlgebraPage : Page, INotifyPropertyChanged
 
         try
         {
-            PolynomialResult result = op switch
+            if (op == "curvediscussion")
             {
-                "roots" => AxialNative.GetRoots(coeffs, "x"),
-                "derivative" => AxialNative.GetDerivative(coeffs, "x"),
-                "integral" => AxialNative.GetIntegral(coeffs, "x"),
-                "factor" => AxialNative.GetSquareFreeFactorization(coeffs, "x"),
-                _ => new PolynomialResult { Ok = false, ErrorMessage = "Unbekannte Operation" }
-            };
+                CurveDiscussionResult result = AxialNative.GetCurveDiscussion(coeffs, "x");
 
-            if (!result.Ok)
-            {
-                string msg = result.ErrorMessage ?? "Fehler";
-                if (!string.IsNullOrEmpty(result.ErrorHint))
-                    msg += " — " + result.ErrorHint;
-                ShowPolyError(msg);
-                return;
-            }
+                if (!result.Ok)
+                {
+                    string msg = result.ErrorMessage ?? "Fehler";
+                    if (!string.IsNullOrEmpty(result.ErrorHint))
+                        msg += " — " + result.ErrorHint;
+                    ShowPolyError(msg);
+                    return;
+                }
 
-            if (op == "roots")
-            {
-                _polyRoots.Clear();
+                // Roots
+                _curveRoots.Clear();
                 foreach (var r in result.Roots)
                 {
-                    _polyRoots.Add(new PolyRootVM
+                    _curveRoots.Add(new CurveRootVM
                     {
                         ExactDisplay = r.Exact,
                         ApproxDisplay = r.IsExactRational ? "" : (r.ApproxImag != 0 ? $"{r.ApproxReal:F6} {r.ApproxImag:+#;-#}i" : $"{r.ApproxReal:F6}"),
@@ -315,32 +330,139 @@ public sealed partial class AlgebraPage : Page, INotifyPropertyChanged
                         IsExact = r.IsExactRational
                     });
                 }
-                PolyRootsBorder.Visibility = Visibility.Visible;
-            }
-            else if (op == "derivative" || op == "integral")
-            {
-                PolyExprTitle.Text = op == "derivative" ? "Ableitung" : "Stammfunktion (C = 0)";
-                PolyExprResult.Text = result.Expr ?? "";
-                PolyExprBorder.Visibility = Visibility.Visible;
-            }
-            else if (op == "factor")
-            {
-                _polyFactors.Clear();
-                foreach (var f in result.Factors)
+
+                // Critical Points
+                _criticalPoints.Clear();
+                foreach (var cp in result.CriticalPoints)
                 {
-                    _polyFactors.Add(new PolyFactorVM
+                    _criticalPoints.Add(new CriticalPointVM
                     {
-                        Expr = f.Expr,
-                        MultiplicityDisplay = f.Multiplicity > 1 ? $"^{f.Multiplicity}" : ""
+                        TypeDisplay = cp.Type switch
+                        {
+                            "maximum" => "Maximum",
+                            "minimum" => "Minimum",
+                            "saddle" => "Sattelpunkt",
+                            _ => "Unbestimmt"
+                        },
+                        XYDisplay = $"( {cp.ExactX} | {cp.ExactY} )",
+                        ExactDisplay = cp.IsExactRational ? " (exakt)" : ""
                     });
                 }
-                PolyFactorBorder.Visibility = Visibility.Visible;
+                CriticalPointsBorder.Visibility = _criticalPoints.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+                // Inflection Points
+                _inflectionPoints.Clear();
+                foreach (var ip in result.InflectionPoints)
+                {
+                    _inflectionPoints.Add(new InflectionPointVM
+                    {
+                        XYDisplay = $"( {ip.ExactX} | {ip.ExactY} )",
+                        ExactDisplay = ip.IsExactRational ? " (exakt)" : ""
+                    });
+                }
+                InflectionPointsBorder.Visibility = _inflectionPoints.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+                // Monotonicity
+                _monotonicity.Clear();
+                foreach (var m in result.Monotonicity)
+                {
+                    _monotonicity.Add(new MonotonicIntervalVM
+                    {
+                        IntervalDisplay = FormatInterval(m.Left, m.Right, m.LeftInclusive, m.RightInclusive),
+                        DirectionDisplay = m.IsIncreasing ? "↑ steigend" : "↓ fallend"
+                    });
+                }
+                MonotonicityBorder.Visibility = _monotonicity.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+                // Sign Intervals
+                _signIntervals.Clear();
+                foreach (var s in result.SignIntervals)
+                {
+                    _signIntervals.Add(new SignIntervalVM
+                    {
+                        IntervalDisplay = FormatInterval(s.Left, s.Right, s.LeftInclusive, s.RightInclusive),
+                        SignDisplay = s.IsPositive ? "+ positiv" : "− negativ"
+                    });
+                }
+                SignIntervalsBorder.Visibility = _signIntervals.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+                // Derivatives
+                DerivativeText.Text = $"f'(x) = {result.Derivative}";
+                SecondDerivativeText.Text = $"f''(x) = {result.SecondDerivative}";
+
+                // Show everything
+                PolyCurveDiscussionBorder.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                PolynomialResult result = op switch
+                {
+                    "roots" => AxialNative.GetRoots(coeffs, "x"),
+                    "derivative" => AxialNative.GetDerivative(coeffs, "x"),
+                    "integral" => AxialNative.GetIntegral(coeffs, "x"),
+                    "factor" => AxialNative.GetSquareFreeFactorization(coeffs, "x"),
+                    _ => new PolynomialResult { Ok = false, ErrorMessage = "Unbekannte Operation" }
+                };
+
+                if (!result.Ok)
+                {
+                    string msg = result.ErrorMessage ?? "Fehler";
+                    if (!string.IsNullOrEmpty(result.ErrorHint))
+                        msg += " — " + result.ErrorHint;
+                    ShowPolyError(msg);
+                    return;
+                }
+
+                if (op == "roots")
+                {
+                    _polyRoots.Clear();
+                    foreach (var r in result.Roots)
+                    {
+                        _polyRoots.Add(new PolyRootVM
+                        {
+                            ExactDisplay = r.Exact,
+                            ApproxDisplay = r.IsExactRational ? "" : (r.ApproxImag != 0 ? $"{r.ApproxReal:F6} {r.ApproxImag:+#;-#}i" : $"{r.ApproxReal:F6}"),
+                            MultiplicityDisplay = r.Multiplicity > 1 ? $" (Mult. {r.Multiplicity})" : "",
+                            IsExact = r.IsExactRational
+                        });
+                    }
+                    PolyRootsBorder.Visibility = Visibility.Visible;
+                }
+                else if (op == "derivative" || op == "integral")
+                {
+                    PolyExprTitle.Text = op == "derivative" ? "Ableitung" : "Stammfunktion (C = 0)";
+                    PolyExprResult.Text = result.Expr ?? "";
+                    PolyExprBorder.Visibility = Visibility.Visible;
+                }
+                else if (op == "factor")
+                {
+                    _polyFactors.Clear();
+                    foreach (var f in result.Factors)
+                    {
+                        _polyFactors.Add(new PolyFactorVM
+                        {
+                            Expr = f.Expr,
+                            MultiplicityDisplay = f.Multiplicity > 1 ? $"^{f.Multiplicity}" : ""
+                        });
+                    }
+                    PolyFactorBorder.Visibility = Visibility.Visible;
+                }
             }
         }
         catch (System.Exception ex)
         {
             ShowPolyError($"Ausnahme: {ex.Message}");
         }
+    }
+
+    private string FormatInterval(string left, string right, bool leftInc, bool rightInc)
+    {
+        string l = leftInc ? "[" : "(";
+        string r = rightInc ? "]" : ")";
+        // Simplify infinity display
+        string leftDisp = left.Contains("1000000") ? "-∞" : left;
+        string rightDisp = right.Contains("1000000") ? "+∞" : right;
+        return $"{l}{leftDisp}, {rightDisp}{r}";
     }
 }
 
@@ -370,4 +492,37 @@ public sealed class PolyFactorVM
 {
     public string Expr { get; set; } = "";
     public string MultiplicityDisplay { get; set; } = "";
+}
+
+public sealed class CurveRootVM
+{
+    public string ExactDisplay { get; set; } = "";
+    public string ApproxDisplay { get; set; } = "";
+    public string MultiplicityDisplay { get; set; } = "";
+    public bool IsExact { get; set; }
+}
+
+public sealed class CriticalPointVM
+{
+    public string TypeDisplay { get; set; } = "";
+    public string XYDisplay { get; set; } = "";
+    public string ExactDisplay { get; set; } = "";
+}
+
+public sealed class InflectionPointVM
+{
+    public string XYDisplay { get; set; } = "";
+    public string ExactDisplay { get; set; } = "";
+}
+
+public sealed class MonotonicIntervalVM
+{
+    public string IntervalDisplay { get; set; } = "";
+    public string DirectionDisplay { get; set; } = "";
+}
+
+public sealed class SignIntervalVM
+{
+    public string IntervalDisplay { get; set; } = "";
+    public string SignDisplay { get; set; } = "";
 }
