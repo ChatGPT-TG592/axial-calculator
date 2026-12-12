@@ -39,4 +39,23 @@
         <Setter Property="Background" Value="{StaticResource AxialAccentBrush}" />
         <Setter Property="Foreground" Value="White" />
     </Style>
+
+    <!-- AutoSuggestBox für Tool-Menü-Suche -->
+    <Style x:Key="AxialAutoSuggestBoxStyle" TargetType="AutoSuggestBox">
+        <Setter Property="Background" Value="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource AxialOnSurfaceBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="{StaticResource AxialCornerRadiusTight}" />
+        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="FontSize" Value="14" />
+    </Style>
+
+    <!-- ListView Item Container für History/Favoriten -->
+    <Style x:Key="AxialListViewItemStyle" TargetType="ListViewItem">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,2" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="{StaticResource AxialCornerRadiusTight}" />
+    </Style>
 </ResourceDictionary>

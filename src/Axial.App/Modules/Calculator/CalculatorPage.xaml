@@ -148,7 +148,8 @@
                 <!-- History List -->
                 <ListView x:Name="HistoryList" Grid.Row="1" ItemsSource="{x:Bind HistoryItems, Mode=OneWay}"
                           SelectionMode="Single" SelectionChanged="OnHistorySelected"
-                          Background="Transparent" BorderThickness="0">
+                          Background="Transparent" BorderThickness="0"
+                          ItemContainerStyle="{StaticResource AxialListViewItemStyle}">
                     <ListView.ItemTemplate>
                         <DataTemplate>
                             <Grid Padding="8,4" ColumnDefinitions="Auto,*">
@@ -167,7 +168,8 @@
                 <!-- Favorites List -->
                 <ListView x:Name="FavoritesList" Grid.Row="1" ItemsSource="{x:Bind FavoriteItems, Mode=OneWay}"
                           SelectionMode="Single" SelectionChanged="OnFavoriteSelected"
-                          Background="Transparent" BorderThickness="0" Visibility="Collapsed">
+                          Background="Transparent" BorderThickness="0" Visibility="Collapsed"
+                          ItemContainerStyle="{StaticResource AxialListViewItemStyle}">
                     <ListView.ItemTemplate>
                         <DataTemplate>
                             <Grid Padding="8,4" ColumnDefinitions="*,Auto">

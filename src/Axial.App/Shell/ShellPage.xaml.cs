@@ -119,7 +119,8 @@ public sealed partial class ShellPage : Page
         var searchBox = new AutoSuggestBox
         {
             PlaceholderText = "Module suchen…",
-            Margin = new Thickness(12, 12, 12, 8)
+            Margin = new Thickness(12, 12, 12, 8),
+            Style = (Style)Application.Current.Resources["AxialAutoSuggestBoxStyle"]
         };
         searchBox.TextChanged += (s, args) =>
         {
